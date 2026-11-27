@@ -78,6 +78,21 @@ ensureColumn("registrations", "video_max", "REAL NOT NULL DEFAULT 0");
 ensureColumn("registrations", "video_completed", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("registrations", "video_completed_at", "TEXT");
 ensureColumn("registrations", "video_updated_at", "TEXT");
+ensureColumn("trainings", "organizer_name", "TEXT NOT NULL DEFAULT ''");
+// The organizer's title (นาย, ดร. ...) is kept apart from the name, because the signature line shows the name only.
+if (!db.prepare("PRAGMA table_info(trainings)").all().some(c => c.name === "organizer_prefix")) {
+  ensureColumn("trainings", "organizer_prefix", "TEXT NOT NULL DEFAULT ''");
+  // One-time split of titles that were typed into the name field before this column existed (longest first).
+  const prefixes = ["ผศ.ดร.", "รศ.ดร.", "ศ.ดร.", "ผศ.", "รศ.", "ศ.", "ดร.", "นางสาว", "นาง", "นาย", "น.ส.", "อาจารย์", "อ."];
+  const update = db.prepare("UPDATE trainings SET organizer_prefix = ?, organizer_name = ? WHERE id = ?");
+  for (const row of db.prepare("SELECT id, organizer_name FROM trainings WHERE organizer_name <> ''").all()) {
+    const name = row.organizer_name.trim();
+    const prefix = prefixes.find(p => name.startsWith(p) && name.length > p.length);
+    if (prefix) update.run(prefix, name.slice(prefix.length).trim(), row.id);
+  }
+}
+// Site-wide key/value settings (e.g. the director's name and signature printed on every certificate).
+db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`);
 ensureColumn("admins", "name", "TEXT NOT NULL DEFAULT ''");
 ensureColumn("admins", "role", "TEXT NOT NULL DEFAULT 'admin'");
 ensureColumn("admins", "active", "INTEGER NOT NULL DEFAULT 1");

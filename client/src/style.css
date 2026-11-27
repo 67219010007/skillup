@@ -358,26 +358,6 @@ form { display: grid; gap: 14px; }
 .back-link { margin-top: 6px; font-size: 14px; }
 
 /* Certificate paper (kept as before so the PDF layout is unchanged) */
-.certificate-paper{width:100%;max-width:900px;aspect-ratio:297/210;margin:0 auto;background:#fffefa;padding:17px;box-shadow:0 12px 40px #263b5a16;text-align:center;color:#263c5d}
-.paper-border{height:100%;border:2px solid #caa96d;outline:1px solid #eadbbd;outline-offset:-8px;position:relative;padding:22px 45px;display:flex;align-items:center;flex-direction:column}
-.paper-corner{position:absolute;width:25px;height:25px;border-color:#a9874d;border-style:solid}
-.corner-tl{top:10px;left:10px;border-width:2px 0 0 2px}
-.corner-tr{top:10px;right:10px;border-width:2px 2px 0 0}
-.corner-bl{bottom:10px;left:10px;border-width:0 0 2px 2px}
-.corner-br{bottom:10px;right:10px;border-width:0 2px 2px 0}
-.paper-brand{display:flex;align-items:center;gap:9px;color:#9b7840;font:700 10px 'DM Sans',sans-serif;letter-spacing:2px}
-.paper-kicker{font:600 9px 'DM Sans',sans-serif;letter-spacing:3px;color:#9d8b6d;margin-top:9px}
-.paper-border>h2{font-size:35px;color:#243c63;margin:0 0 3px}
-.paper-present,.paper-detail{font-size:12px;margin:4px 0;color:#718096}
-.paper-recipient{font-size:27px;font-weight:700;color:#a27c40;border-bottom:1px solid #d7c39f;min-width:48%;padding:0 25px 5px;margin:4px 0}
-.paper-course{font-size:17px;font-weight:700;color:#29466f;margin:3px 0}
-.paper-thanks{font-size:10px;color:#8d98a7;margin:8px 0 0}
-.paper-footer{display:flex;align-items:flex-end;justify-content:space-between;width:75%;margin-top:auto}
-.paper-sign{display:flex;flex-direction:column;align-items:center;color:#8c806d;font-size:9px;min-width:140px}
-.signature-line{width:130px;border-top:1px solid #ad9b7b;margin-bottom:5px}
-.paper-qr{display:flex;flex-direction:column;align-items:center;gap:3px;color:#a17c43}
-.paper-qr small{font:700 6px 'DM Sans',sans-serif;letter-spacing:.8px}
-.paper-code{position:absolute;bottom:7px;right:17px;color:#a89b83;font:8px 'DM Sans',sans-serif}
 
 /* ---------- Admin ---------- */
 .admin-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -517,10 +497,6 @@ td .cert-id { font-family: ui-monospace, Consolas, monospace; color: var(--prima
   .topbar-brand { display: inline-flex; }
   .register-layout { grid-template-columns: 1fr; }
   .register-intro { position: static; }
-  .paper-border{padding:14px 30px}
-  .paper-recipient{font-size:22px}
-  .paper-border>h2{font-size:28px}
-  .paper-footer{width:90%}
 }
 
 @media (max-width: 720px) {
@@ -544,21 +520,6 @@ td .cert-id { font-family: ui-monospace, Consolas, monospace; color: var(--prima
 }
 
 @media (max-width: 600px) {
-  .certificate-paper{padding:7px;min-height:250px;aspect-ratio:auto}
-  .paper-border{min-height:235px;padding:17px 12px}
-  .paper-brand{font-size:8px}
-  .paper-kicker{font-size:6px}
-  .paper-border>h2{font-size:23px}
-  .paper-present,.paper-detail{font-size:9px}
-  .paper-recipient{font-size:18px;min-width:70%}
-  .paper-course{font-size:12px}
-  .paper-thanks{font-size:8px}
-  .paper-footer{width:95%;margin-top:18px}
-  .paper-sign{font-size:7px;min-width:85px}
-  .signature-line{width:75px}
-  .paper-code{font-size:6px;margin-top:8px}
-  .paper-qr svg{width:45px;height:45px}
-  .paper-qr small{font-size:5px}
   .welcome-stats b { font-size: 22px; }
   .qr-block { flex-direction: column; text-align: center; padding: 8px; }
   .qr-block div { text-align: center; }
@@ -673,3 +634,67 @@ td small svg { vertical-align: -2px; }
 .btn.cert-view-btn, .managed-course-actions .btn.cert-view-btn { height: 44px; padding: 0 22px; font-size: 15.5px; font-weight: 700; border-radius: 8px; background: #111; color: #fff; border-color: #111; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: nowrap; }
 .btn.cert-view-btn:hover, .managed-course-actions .btn.cert-view-btn:hover { background: #000; color: #fff; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .my-cert-list .managed-course.selected .btn.cert-view-btn { background: #495057; box-shadow: none; }
+
+/* ---------- Certificate (fixed A4 landscape canvas: 1123 x 794 px) ---------- */
+.cert-frame { width: 100%; max-width: 1123px; margin: 0 auto; position: relative; overflow: hidden; border-radius: 4px; box-shadow: 0 14px 44px rgba(13, 43, 78, .16); }
+.cert-scale { transform-origin: top left; position: absolute; top: 0; left: 0; }
+.cert { box-sizing: border-box; padding: 18px; background: #0d2b4e; font-family: 'Sarabun', sans-serif; color: #1f3250; overflow: hidden; }
+.cert *, .cert *::before, .cert *::after { box-sizing: border-box; }
+.cert-band { height: 100%; padding: 7px; background: linear-gradient(135deg, #b08d4f, #e8d4a2 30%, #b08d4f 50%, #e8d4a2 70%, #b08d4f); }
+.cert-inner { position: relative; height: 100%; padding: 40px 70px 34px; text-align: center; display: flex; flex-direction: column; align-items: center;
+  background: radial-gradient(circle at 50% 45%, #fffef9 0%, #fdf8ea 60%, #f6edd6 100%); border: 1px solid #c9a961; }
+.cert-inner::before { content: ""; position: absolute; inset: 12px; border: 1.5px solid #c9a961; pointer-events: none; }
+.cert-inner::after { content: ""; position: absolute; inset: 17px; border: .75px solid #e0cc9c; pointer-events: none; }
+.cert-corner { position: absolute; width: 76px; height: 76px; z-index: 1; }
+.cert-corner.tl { top: 20px; left: 20px; }
+.cert-corner.tr { top: 20px; right: 20px; transform: scaleX(-1); }
+.cert-corner.bl { bottom: 20px; left: 20px; transform: scaleY(-1); }
+.cert-corner.br { bottom: 20px; right: 20px; transform: scale(-1, -1); }
+.cert-watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -46%); color: #c9a961; opacity: .09; pointer-events: none; }
+.cert-top, .cert-title, .cert-subtitle, .cert-text, .cert-name, .cert-divider, .cert-course, .cert-facts, .cert-wish, .cert-footer { position: relative; z-index: 2; }
+.cert-top { display: flex; align-items: center; gap: 12px; }
+.cert-emblem { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #0d2b4e; color: #e8d4a2; border: 2px solid #c9a961; }
+.cert-org { text-align: left; font-family: 'Cinzel', serif; font-weight: 700; font-size: 17px; letter-spacing: 3px; color: #0d2b4e; line-height: 1.2; }
+.cert-org small { display: block; font-size: 9.5px; letter-spacing: 3.5px; color: #a3803f; }
+.cert-title { margin: 10px 0 0; font-size: 58px; line-height: 1.15; font-weight: 800; color: #0d2b4e; letter-spacing: 1px; }
+.cert-subtitle { display: flex; align-items: center; gap: 14px; font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px; letter-spacing: 5px; color: #a3803f; margin-top: 2px; }
+.cert-subtitle i { display: block; width: 90px; height: 1.5px; background: linear-gradient(90deg, transparent, #b08d4f); }
+.cert-subtitle i:last-child { background: linear-gradient(90deg, #b08d4f, transparent); }
+.cert-text { margin: 14px 0 0; font-size: 18px; color: #4a5a72; }
+.cert-name { margin-top: 4px; font-family: 'Charm', 'Sarabun', cursive; font-weight: 700; font-size: 54px; line-height: 1.25; color: #8a6a2f; max-width: 820px; }
+.cert-divider { display: flex; align-items: center; gap: 10px; color: #b08d4f; font-size: 11px; margin-top: 2px; }
+.cert-divider i { display: block; width: 210px; height: 1px; background: linear-gradient(90deg, transparent, #b08d4f); }
+.cert-divider i:last-child { background: linear-gradient(90deg, #b08d4f, transparent); }
+.cert-course { margin-top: 6px; font-size: 28px; font-weight: 700; color: #0d2b4e; line-height: 1.3; max-width: 820px; }
+.cert-facts { display: flex; margin-top: 16px; border-top: 1px solid #d9c495; border-bottom: 1px solid #d9c495; }
+.cert-facts div { padding: 8px 30px; display: flex; flex-direction: column; gap: 1px; min-width: 170px; }
+.cert-facts div + div { border-left: 1px solid #d9c495; }
+.cert-facts small { font-size: 12px; color: #8a7a5c; }
+.cert-facts b { font-size: 16.5px; color: #0d2b4e; }
+.cert-wish { margin: 14px 0 0; font-size: 14.5px; color: #6b778a; font-style: italic; }
+.cert-footer { margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr auto 112px auto 1fr; align-items: end; gap: 28px; }
+.cert-sign { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.cert-sign-line { display: block; width: 190px; height: 1px; background: #1f3250; margin-bottom: 6px; }
+.cert-sign b { font-size: 14px; color: #1f3250; }
+.cert-sign small { font-size: 11px; color: #8a7a5c; letter-spacing: .5px; }
+.cert-seal { width: 112px; height: 112px; display: block; }
+.cert-verify { justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.cert-verify b { display: block; font-size: 11px; color: #0d2b4e; }
+.cert-verify small { display: block; font-size: 9px; color: #8a7a5c; letter-spacing: .5px; }
+.cert-verify span { display: block; font-size: 10.5px; font-weight: 700; color: #1f3250; letter-spacing: .3px; }
+
+/* ---------- Certificate signatures ---------- */
+.cert-sign-mark { height: 66px; width: 240px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px; }
+.cert-sign-mark img { max-height: 62px; max-width: 220px; object-fit: contain; display: block; }
+.cert-sign-script { font-family: 'Charm', 'Sarabun', cursive; font-weight: 700; font-size: 25px; line-height: 1.7; padding: 0 6px; color: #1d3a66; white-space: nowrap; overflow: visible; }
+.cert-sign-name { font-size: 13.5px; color: #1f3250; }
+
+/* ---------- Admin: certificate settings ---------- */
+.signature-field { display: grid; gap: 8px; }
+.signature-field .field-label { font-weight: 600; font-size: 14px; }
+.signature-box { height: 130px; max-width: 420px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: var(--radius-sm);
+  background: repeating-conic-gradient(#f1f3f5 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.signature-box img { max-height: 110px; max-width: 90%; object-fit: contain; }
+.signature-box span { color: var(--muted); font-size: 13px; }
+.signature-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.upload-btn { cursor: pointer; }

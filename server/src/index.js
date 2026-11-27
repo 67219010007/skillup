@@ -15,6 +15,8 @@ const SECRET = process.env.JWT_SECRET || "development-only-change-me";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, "../../client/dist");
 app.disable("x-powered-by");
+// Signature images are sent as data URLs, so the certificate settings route accepts a larger body.
+app.use("/api/admin/certificate-settings", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "150kb" }));
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173,http://127.0.0.1:5173")
@@ -122,6 +124,8 @@ function validateTraining(body) {
   const capacity = Number(body?.capacity ?? 0);
   const location = clean(body?.location);
   const videoUrl = clean(body?.video_url);
+  const organizerName = clean(body?.organizer_name);
+  const organizerPrefix = clean(body?.organizer_prefix);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
   if (!title || title.length > 180) return { error: "กรุณากรอกชื่อหลักสูตร (ไม่เกิน 180 ตัวอักษร)" };
   if (description.length > 1200) return { error: "รายละเอียดหลักสูตรต้องไม่เกิน 1,200 ตัวอักษร" };
@@ -129,8 +133,10 @@ function validateTraining(body) {
   if (!Number.isInteger(hours) || hours < 1 || hours > 100) return { error: "จำนวนชั่วโมงต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง 100 ชั่วโมง" };
   if (!Number.isInteger(capacity) || capacity < 0 || capacity > 100000) return { error: "จำนวนรับต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000 (0 คือไม่จำกัด)" };
   if (location.length > 180) return { error: "สถานที่อบรมต้องไม่เกิน 180 ตัวอักษร" };
+  if (organizerName.length > 160) return { error: "ชื่อผู้จัดอบรมต้องไม่เกิน 160 ตัวอักษร" };
+  if (organizerPrefix.length > 60) return { error: "คำนำหน้าชื่อผู้จัดอบรมต้องไม่เกิน 60 ตัวอักษร" };
   if (!validVideoUrl(videoUrl)) return { error: "ลิงก์คลิปต้องเป็นลิงก์ YouTube หรือไฟล์วิดีโอโดยตรง (.mp4, .webm, .ogg) ที่ขึ้นต้นด้วย http:// หรือ https://" };
-  return { value: { title, description, date, hours, capacity, location, videoUrl, registrationOpen: body?.registration_open === false || body?.registration_open === 0 ? 0 : 1 } };
+  return { value: { title, description, date, hours, capacity, location, videoUrl, organizerName, organizerPrefix, registrationOpen: body?.registration_open === false || body?.registration_open === 0 ? 0 : 1 } };
 }
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "SkillUp API", timestamp: new Date().toISOString() }));
@@ -382,7 +388,7 @@ app.get("/api/admin/dashboard", requireAdmin, (_req, res) => {
 });
 
 app.get("/api/admin/trainings", requireAdmin, (_req, res) => {
-  const rows = db.prepare(`SELECT t.id, t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registration_open, t.video_url,
+  const rows = db.prepare(`SELECT t.id, t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registration_open, t.video_url, t.organizer_prefix, t.organizer_name,
     COUNT(r.id) AS registration_count, SUM(CASE WHEN r.checked_in = 1 THEN 1 ELSE 0 END) AS attendance_count,
     SUM(CASE WHEN r.video_completed = 1 THEN 1 ELSE 0 END) AS video_completed_count
     FROM trainings t LEFT JOIN registrations r ON r.training_id = t.id
@@ -393,9 +399,9 @@ app.post("/api/admin/trainings", requireAdmin, (req, res) => {
   const checked = validateTraining(req.body);
   if (checked.error) return res.status(400).json({ error: checked.error });
   const t = checked.value;
-  const result = db.prepare(`INSERT INTO trainings (title, description, date, hours, capacity, location, registration_open, video_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registrationOpen, t.videoUrl);
+  const result = db.prepare(`INSERT INTO trainings (title, description, date, hours, capacity, location, registration_open, video_url, organizer_prefix, organizer_name)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registrationOpen, t.videoUrl, t.organizerPrefix, t.organizerName);
   audit(req.admin, "CREATE_TRAINING", `${t.title} (#${result.lastInsertRowid})`);
   res.status(201).json({ message: "เพิ่มหลักสูตรเรียบร้อยแล้ว", id: result.lastInsertRowid });
 });
@@ -409,9 +415,9 @@ app.patch("/api/admin/trainings/:id", requireAdmin, (req, res) => {
   const currentCount = db.prepare("SELECT COUNT(*) AS n FROM registrations WHERE training_id = ?").get(id).n;
   if (t.capacity > 0 && t.capacity < currentCount) return res.status(409).json({ error: `จำนวนรับใหม่ต้องไม่น้อยกว่าจำนวนผู้สมัครปัจจุบัน (${currentCount} คน)` });
   // A new clip has a different length, so forget the length learned from the old one.
-  db.prepare(`UPDATE trainings SET title=?, description=?, date=?, hours=?, capacity=?, location=?, registration_open=?,
+  db.prepare(`UPDATE trainings SET title=?, description=?, date=?, hours=?, capacity=?, location=?, registration_open=?, organizer_prefix=?, organizer_name=?,
     video_duration = CASE WHEN video_url = ? THEN video_duration ELSE 0 END, video_url=? WHERE id=?`)
-    .run(t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registrationOpen, t.videoUrl, t.videoUrl, id);
+    .run(t.title, t.description, t.date, t.hours, t.capacity, t.location, t.registrationOpen, t.organizerPrefix, t.organizerName, t.videoUrl, t.videoUrl, id);
   audit(req.admin, "UPDATE_TRAINING", `${t.title} (#${id})`);
   res.json({ message: "บันทึกการแก้ไขหลักสูตรเรียบร้อยแล้ว" });
 });
@@ -453,7 +459,7 @@ app.patch("/api/admin/registrations/:id/undo-checkin", requireAdmin, (req, res) 
 });
 // All certificates issued to the logged-in account.
 app.get("/api/my/certificates", requireUser, (req, res) => {
-  const rows = db.prepare(`SELECT r.training_id, r.full_name, r.certificate_code, t.title, t.date, t.hours
+  const rows = db.prepare(`SELECT r.training_id, r.full_name, r.certificate_code, t.title, t.date, t.hours, t.organizer_prefix, t.organizer_name
     FROM registrations r JOIN trainings t ON t.id = r.training_id
     WHERE r.email = ? AND r.status = 'approved' AND r.certificate_code IS NOT NULL
     ORDER BY t.date DESC, r.id DESC`).all(req.user.email);
@@ -466,7 +472,7 @@ app.get("/api/certificates/verify", requireUser, (req, res) => {
   const trainingId = Number(req.query.trainingId);
   if (!Number.isSafeInteger(trainingId)) return res.status(400).json({ error: "กรุณาเลือกหลักสูตร" });
   const row = db.prepare(`SELECT r.full_name, r.email, r.status, r.certificate_code,
-    t.title, t.date, t.hours FROM registrations r JOIN trainings t ON t.id = r.training_id
+    t.title, t.date, t.hours, t.organizer_prefix, t.organizer_name FROM registrations r JOIN trainings t ON t.id = r.training_id
     WHERE r.email = ? AND r.training_id = ?`).get(email, trainingId);
   if (!row) return res.status(404).json({ error: "ไม่พบข้อมูลการลงทะเบียนของบัญชีคุณในหลักสูตรที่เลือก" });
   if (row.status !== "approved") return res.status(403).json({ error: "ยังไม่ได้รับเกียรติบัตรหลักสูตรนี้ กรุณาอบรมให้ครบก่อน" });
@@ -548,6 +554,33 @@ app.patch("/api/admin/members/:id/password", requireAdmin, requireOwner, (req, r
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(bcrypt.hashSync(password, 12), id);
   audit(req.admin, "RESET_MEMBER_PASSWORD", member.email);
   res.json({ message: `เปลี่ยนรหัสผ่านของ ${member.email} เรียบร้อยแล้ว` });
+});
+
+// ---- Certificate settings: the director's name, title and signature image on every certificate ----
+const CERT_SETTING_KEYS = ["director_name", "director_title", "director_signature"];
+const CERT_SETTING_DEFAULTS = { director_name: "", director_title: "ผู้อำนวยการ SkillUp Academy", director_signature: "" };
+function readCertificateSettings() {
+  const out = { ...CERT_SETTING_DEFAULTS };
+  for (const row of db.prepare(`SELECT key, value FROM settings WHERE key IN (${CERT_SETTING_KEYS.map(() => "?").join(",")})`).all(...CERT_SETTING_KEYS)) out[row.key] = row.value;
+  return out;
+}
+// Public: certificates (including the public verify page) need these to render.
+app.get("/api/certificate-settings", (_req, res) => res.json(readCertificateSettings()));
+app.get("/api/admin/certificate-settings", requireAdmin, requireOwner, (_req, res) => res.json(readCertificateSettings()));
+app.put("/api/admin/certificate-settings", requireAdmin, requireOwner, (req, res) => {
+  const name = clean(req.body?.director_name);
+  const title = clean(req.body?.director_title);
+  const signature = typeof req.body?.director_signature === "string" ? req.body.director_signature : "";
+  if (name.length > 160) return res.status(400).json({ error: "ชื่อผู้อำนวยการต้องไม่เกิน 160 ตัวอักษร" });
+  if (title.length > 160) return res.status(400).json({ error: "ตำแหน่งต้องไม่เกิน 160 ตัวอักษร" });
+  // Only small PNG/JPEG/WebP images, stored as data URLs (never an external link).
+  if (signature && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 700000)) {
+    return res.status(400).json({ error: "ไฟล์ลายเซ็นต้องเป็นรูป PNG, JPG หรือ WebP ขนาดไม่เกินประมาณ 500KB" });
+  }
+  const save = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  db.transaction(() => { save.run("director_name", name); save.run("director_title", title || CERT_SETTING_DEFAULTS.director_title); save.run("director_signature", signature); })();
+  audit(req.admin, "UPDATE_CERTIFICATE_SETTINGS", `ผู้อำนวยการ: ${name || "-"} / ลายเซ็น: ${signature ? "มี" : "ไม่มี"}`);
+  res.json({ message: "บันทึกการตั้งค่าเกียรติบัตรเรียบร้อยแล้ว", settings: readCertificateSettings() });
 });
 
 app.get("/api/admin/audit", requireAdmin, requireOwner, (_req, res) => {
